@@ -262,7 +262,7 @@ namespace Rive
         /// </summary>
         /// <param name="name"> The name of the property to replace.</param>
         /// <param name="value"> The new view model instance to replace the property with.</param>
-        /// <returns> True if the view model property was replaced, false otherwise. E.g. If the view model instance provided is for a different view model, the replacement will fail.</returns>
+        /// <returns> True if the view model property was replaced, false otherwise. E.g. If no view model property has that name. The instance may be of any view model.</returns>
         private bool InternalReplaceViewModel(string name, ViewModelInstance value)
         {
             if (value == null || value.NativeSafeHandle.IsInvalid)
@@ -591,7 +591,7 @@ namespace Rive
 
                 if (!wasReplaced)
                 {
-                    DebugLogger.Instance.LogError($"Failed to replace nested view model instance property at path: {path}. The property may not exist or the new instance may be of a different view model type.");
+                    DebugLogger.Instance.LogError($"Failed to replace nested view model instance property at path: {path}. The view model property may not exist.");
                 }
                 return;
             }
@@ -618,7 +618,7 @@ namespace Rive
 
             if (!wasReplaced)
             {
-                DebugLogger.Instance.LogError($"Failed to replace nested view model instance property at path: {path}. The property may not exist or the new instance may be of a different view model type.");
+                DebugLogger.Instance.LogError($"Failed to replace nested view model instance property at path: {path}. The view model property may not exist.");
             }
 
 

@@ -3834,7 +3834,7 @@ namespace Rive.Tests
             Assert.Greater(mockLogger.LoggedErrors.Count, 0,
                 $"An error should be logged when replacing with a null instance");
 
-            // Try to replace with an instance of a different view model type. It should fail if you try to pass a PersonViewModel instance to a DrinkViewModel property
+            // Replace with an instance of a different view model type. A DrinkViewModel property takes a PersonViewModel instance too
             var differentViewModelType = m_widget.File.GetViewModelByName("PersonViewModel");
             Assert.IsNotNull(differentViewModelType,
                 $"Different view model type should exist in the file");
@@ -3846,8 +3846,8 @@ namespace Rive.Tests
             mockLogger.Clear();
             viewModelInstance.SetViewModelInstance(nestedModelPropertyName, differentNestedViewModelInstance);
 
-            Assert.Greater(mockLogger.LoggedErrors.Count, 0,
-                $"An error should be logged when replacing with a different view model type");
+            Assert.AreEqual(0, mockLogger.LoggedErrors.Count,
+                $"No errors should be logged when replacing with a different view model type. Logged errors: {string.Join(", ", mockLogger.LoggedErrors)}");
 
         }
 
