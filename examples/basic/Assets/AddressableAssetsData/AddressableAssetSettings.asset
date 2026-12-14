@@ -60,9 +60,9 @@ MonoBehaviour:
       m_Values:
       - m_Id: 53e98cd6ec55d4e759dce662bf427158
         m_Value: '[UnityEditor.EditorUserBuildSettings.activeBuildTarget]'
-      - m_Id: cec8f7c8ec47c40b396fe7b6ae4ba1bc
+      - m_Id: 53fba822191a1463f8178c32e7d2539b
         m_Value: '[UnityEngine.AddressableAssets.Addressables.BuildPath]/[BuildTarget]'
-      - m_Id: 9772dbd7e5f0948f5bb267a4ab0e157e
+      - m_Id: 145bc1e7e9e0147c0ac6ac711ca47ed5
         m_Value: '{UnityEngine.AddressableAssets.Addressables.RuntimePath}/[BuildTarget]'
       - m_Id: d3bba224b72e64936956f6d89e1fe6d4
         m_Value: ServerData/[BuildTarget]
@@ -72,10 +72,10 @@ MonoBehaviour:
     - m_Id: 53e98cd6ec55d4e759dce662bf427158
       m_Name: BuildTarget
       m_InlineUsage: 0
-    - m_Id: cec8f7c8ec47c40b396fe7b6ae4ba1bc
+    - m_Id: 53fba822191a1463f8178c32e7d2539b
       m_Name: Local.BuildPath
       m_InlineUsage: 0
-    - m_Id: 9772dbd7e5f0948f5bb267a4ab0e157e
+    - m_Id: 145bc1e7e9e0147c0ac6ac711ca47ed5
       m_Name: Local.LoadPath
       m_InlineUsage: 0
     - m_Id: d3bba224b72e64936956f6d89e1fe6d4

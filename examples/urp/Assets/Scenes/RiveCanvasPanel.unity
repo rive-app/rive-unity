@@ -50,7 +50,7 @@ LightmapSettings:
     m_IndirectOutputScale: 1
     m_AlbedoBoost: 1
     m_EnvironmentLightingMode: 0
-    m_EnableBakedLightmaps: 1
+    m_EnableBakedLightmaps: 0
     m_EnableRealtimeLightmaps: 0
   m_LightmapEditorSettings:
     serializedVersion: 12
@@ -64,7 +64,7 @@ LightmapSettings:
     m_ExtractAmbientOcclusion: 0
     m_Padding: 2
     m_LightmapParameters: {fileID: 0}
-    m_LightmapsBakeMode: 1
+    m_LightmapsBakeMode: 0
     m_TextureCompression: 1
     m_FinalGather: 0
     m_FinalGatherFiltering: 1
@@ -97,7 +97,8 @@ LightmapSettings:
     m_TrainingDataDestination: TrainingData
     m_LightProbeSampleCountMultiplier: 4
   m_LightingDataAsset: {fileID: 0}
-  m_LightingSettings: {fileID: 0}
+  m_LightingSettings: {fileID: 4890085278179872738, guid: 950e6bc2b7adf40b1ba201e62ce0157f,
+    type: 2}
 --- !u!196 &4
 NavMeshSettings:
   serializedVersion: 2
@@ -281,6 +282,8 @@ MonoBehaviour:
   m_customRenderTargetStrategy: {fileID: 0}
   m_updateMode: 0
   m_disableEditorPreview: 0
+  m_drawOptimization: 1
+  m_multiTouchSupport: 1
 --- !u!114 &566016089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -296,6 +299,8 @@ MonoBehaviour:
   m_pointerInputMode: 0
   m_displayImage: {fileID: 566016090}
   m_initialRivePanel: {fileID: 566016088}
+  m_customMaterial: {fileID: 0}
+  m_matchCanvasResolution: 0
   m_inputProvider: {fileID: 0}
 --- !u!114 &566016090
 MonoBehaviour:
@@ -672,9 +677,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_rivePanel: {fileID: 566016088}
-  OnWidgetStatusChanged:
-    m_PersistentCalls:
-      m_Calls: []
   m_asset: {fileID: -4516626237390682484, guid: 758696187dc3e47ce81df70030a97072,
     type: 3}
   m_artboardName: SOPHIA III HUD
@@ -688,9 +690,11 @@ MonoBehaviour:
   m_fallbackDPI: 96
   m_referenceDPI: 150
   m_hitTestBehavior: 0
-  OnRiveEventReported:
-    m_PersistentCalls:
-      m_Calls: []
+  m_eventPoolingMode: 0
+  m_speed: 1
+  m_dataBindingMode: 0
+  m_viewModelInstanceName: 
+  m_customAudioProvider: {fileID: 0}
 --- !u!1 &1671092631
 GameObject:
   m_ObjectHideFlags: 0
@@ -740,9 +744,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_rivePanel: {fileID: 566016088}
-  OnWidgetStatusChanged:
-    m_PersistentCalls:
-      m_Calls: []
   m_asset: {fileID: -4516626237390682484, guid: 2371947ac3cba4d72b54819e9ccee758,
     type: 3}
   m_artboardName: Car
@@ -756,9 +757,11 @@ MonoBehaviour:
   m_fallbackDPI: 96
   m_referenceDPI: 150
   m_hitTestBehavior: 0
-  OnRiveEventReported:
-    m_PersistentCalls:
-      m_Calls: []
+  m_eventPoolingMode: 0
+  m_speed: 1
+  m_dataBindingMode: 0
+  m_viewModelInstanceName: 
+  m_customAudioProvider: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

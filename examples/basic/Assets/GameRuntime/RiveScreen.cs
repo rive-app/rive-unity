@@ -156,7 +156,8 @@ public class RiveScreen : MonoBehaviour
         m_camera = gameObject.GetComponent<Camera>();
         Assert.IsNotNull(m_camera, "TestRive must be attached to a camera.");
 
-        bool drawToScreen = Rive.RenderQueue.supportsDrawingToScreen();
+        // Drawing to the screen without a texture is deprecated.
+        bool drawToScreen = false;
         m_renderQueue = new Rive.RenderQueue(null, !drawToScreen);
 
         if (!drawToScreen)

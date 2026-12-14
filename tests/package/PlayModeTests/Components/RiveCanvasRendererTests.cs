@@ -179,8 +179,8 @@ namespace Rive.Tests
             m_realPanel.enabled = true;
 
             var strategy = (SimpleRenderTargetStrategy)m_realPanel.RenderTargetStrategy;
-            strategy.DrawTiming = DrawTimingOption.DrawImmediate;
             strategy.DrawPanel(m_realPanel);
+            strategy.PrepareRenderFromOrchestrator();
 
             var texture = m_realPanel.RenderTexture;
             Assert.IsNotNull(texture);

@@ -73,8 +73,8 @@ namespace Rive.EditorTools
             {
                 CustomViewModelInstance?.Dispose();
                 CustomViewModelInstance = null;
-                CustomBindings.Clear();
-                CustomListBindings.Clear();
+                DisposeBindings(CustomBindings);
+                DisposeBindings(CustomListBindings);
             }
 
             public void DisposeAll()
@@ -95,6 +95,8 @@ namespace Rive.EditorTools
             public string Path;
             public VisualElement Control;
             public Action<ViewModelInstance> Sync;
+            // Drops the row's change subscription, if it has one.
+            public Action Dispose;
         }
 
         private class ListPropertyBinding
@@ -102,6 +104,7 @@ namespace Rive.EditorTools
             public string Path;
             public VisualElement Control;
             public Action<ViewModelInstance> Sync;
+            public Action Dispose;
             public List<ViewModelInstance> LastItems = new List<ViewModelInstance>();
             public bool InitializedTypeSelection;
         }
@@ -388,8 +391,8 @@ namespace Rive.EditorTools
         {
             EditorApplication.update -= EditorUpdate;
             ClearTriggerBindings();
-            m_propertyBindings.Clear();
-            m_listBindings.Clear();
+            DisposeBindings(m_propertyBindings);
+            DisposeBindings(m_listBindings);
             m_widget = null;
             m_metadataFile = null;
             m_metadataArtboard = null;
@@ -428,7 +431,7 @@ namespace Rive.EditorTools
         private bool WidgetReloadedSinceBuild()
         {
             return m_widget != null &&
-                (!ReferenceEquals(m_widget.File, m_metadataFile) || !ReferenceEquals(m_widget.Artboard, m_metadataArtboard));
+                (!ReferenceEquals(m_widget.LoadedFile, m_metadataFile) || !ReferenceEquals(m_widget.LoadedArtboard, m_metadataArtboard));
         }
 
         private void RebuildIfWidgetReloaded()
@@ -530,6 +533,19 @@ namespace Rive.EditorTools
             UpdateVisibility();
         }
 
+        /// Tests. How many items a list row last read, or -1 if there's no such row.
+        internal int ListItemCountForTests(string path)
+        {
+            foreach (var binding in m_listBindings)
+            {
+                if (binding.Path == path)
+                {
+                    return binding.LastItems.Count;
+                }
+            }
+            return -1;
+        }
+
         private void SetTarget(RiveWidget widget)
         {
             m_widget = widget;
@@ -543,8 +559,8 @@ namespace Rive.EditorTools
 
         private void RefreshMetadata()
         {
-            m_metadataFile = m_widget?.File;
-            m_metadataArtboard = m_widget?.Artboard;
+            m_metadataFile = m_widget?.LoadedFile;
+            m_metadataArtboard = m_widget?.LoadedArtboard;
             m_fileMetadata = GetWidgetFileMetadata();
             m_artboardMetadata = null;
 
@@ -575,7 +591,7 @@ namespace Rive.EditorTools
                 return null;
             }
 
-            var file = m_widget.File;
+            var file = m_widget.LoadedFile;
             if (file == null || m_widget.IsFileLoadedFromAsset)
             {
                 return m_widget.Asset?.EditorOnlyMetadata;
@@ -594,8 +610,8 @@ namespace Rive.EditorTools
         private void RebuildProperties()
         {
             ClearTriggerBindings();
-            m_propertyBindings.Clear();
-            m_listBindings.Clear();
+            DisposeBindings(m_propertyBindings);
+            DisposeBindings(m_listBindings);
             m_viewModelExpansion.Clear();
             m_propertiesScroll.Clear();
 
@@ -754,21 +770,10 @@ namespace Rive.EditorTools
                 }
             });
 
-            bindingList.Add(new PropertyBinding
-            {
-                Path = cacheKey,
-                Control = field,
-                Sync = instance =>
-                {
-                    var current = instanceProvider();
-                    var prop = current?.GetStringProperty(path);
-                    field.SetEnabled(prop != null);
-                    if (prop != null)
-                    {
-                        field.SetValueWithoutNotify(prop.Value ?? string.Empty);
-                    }
-                }
-            });
+            var binding = new PropertyBinding { Path = cacheKey, Control = field };
+            WatchValue(binding, () => instanceProvider()?.GetStringProperty(path), field,
+                value => field.SetValueWithoutNotify(value ?? string.Empty));
+            bindingList.Add(binding);
 
             parent.Add(CreatePropertyCard(displayName, pathLabelOverride ?? path, "String", GetDocUrl(ViewModelDataType.String),
                 null, field));
@@ -791,21 +796,10 @@ namespace Rive.EditorTools
                 }
             });
 
-            bindingList.Add(new PropertyBinding
-            {
-                Path = cacheKey,
-                Control = field,
-                Sync = instance =>
-                {
-                    var current = instanceProvider();
-                    var prop = current?.GetNumberProperty(path);
-                    field.SetEnabled(prop != null);
-                    if (prop != null)
-                    {
-                        field.SetValueWithoutNotify(prop.Value);
-                    }
-                }
-            });
+            var binding = new PropertyBinding { Path = cacheKey, Control = field };
+            WatchValue(binding, () => instanceProvider()?.GetNumberProperty(path), field,
+                value => field.SetValueWithoutNotify(value));
+            bindingList.Add(binding);
 
             parent.Add(CreatePropertyCard(displayName, pathLabelOverride ?? path, "Number", GetDocUrl(ViewModelDataType.Number),
                 null, field));
@@ -828,21 +822,10 @@ namespace Rive.EditorTools
                 }
             });
 
-            bindingList.Add(new PropertyBinding
-            {
-                Path = cacheKey,
-                Control = toggle,
-                Sync = instance =>
-                {
-                    var current = instanceProvider();
-                    var prop = current?.GetBooleanProperty(path);
-                    toggle.SetEnabled(prop != null);
-                    if (prop != null)
-                    {
-                        toggle.SetValueWithoutNotify(prop.Value);
-                    }
-                }
-            });
+            var binding = new PropertyBinding { Path = cacheKey, Control = toggle };
+            WatchValue(binding, () => instanceProvider()?.GetBooleanProperty(path), toggle,
+                value => toggle.SetValueWithoutNotify(value));
+            bindingList.Add(binding);
 
             parent.Add(CreatePropertyCard(displayName, pathLabelOverride ?? path, "Boolean", GetDocUrl(ViewModelDataType.Boolean),
                 null, toggle));
@@ -865,21 +848,10 @@ namespace Rive.EditorTools
                 }
             });
 
-            bindingList.Add(new PropertyBinding
-            {
-                Path = cacheKey,
-                Control = field,
-                Sync = instance =>
-                {
-                    var current = instanceProvider();
-                    var prop = current?.GetColorProperty(path);
-                    field.SetEnabled(prop != null);
-                    if (prop != null)
-                    {
-                        field.SetValueWithoutNotify(prop.Value);
-                    }
-                }
-            });
+            var binding = new PropertyBinding { Path = cacheKey, Control = field };
+            WatchValue(binding, () => instanceProvider()?.GetColorProperty(path), field,
+                value => field.SetValueWithoutNotify(value));
+            bindingList.Add(binding);
 
             parent.Add(CreatePropertyCard(displayName, pathLabelOverride ?? path, "Color", GetDocUrl(ViewModelDataType.Color),
                 null, field));
@@ -1029,40 +1001,27 @@ namespace Rive.EditorTools
                 }
             });
 
-            bindingList.Add(new PropertyBinding
+            var binding = new PropertyBinding { Path = cacheKey, Control = popup };
+            WatchValue(binding, () => instanceProvider()?.GetEnumProperty(path), popup, currentValue =>
             {
-                Path = cacheKey,
-                Control = popup,
-                Sync = instance =>
+                if (!options.Contains(currentValue))
                 {
-                    var currentInstance = instanceProvider();
-                    var prop = currentInstance?.GetEnumProperty(path);
-                    bool hasProp = prop != null;
-                    popup.SetEnabled(hasProp && popup.choices.Count > 0);
+                    var prop = instanceProvider()?.GetEnumProperty(path);
+                    options = prop?.EnumValues?.Where(v => !string.IsNullOrEmpty(v)).ToList() ?? options;
+                    popup.choices = options;
+                }
+                popup.SetEnabled(options.Count > 0);
 
-                    if (!hasProp)
-                    {
-                        return;
-                    }
-
-                    var currentValue = prop.Value;
-                    if (!options.Contains(currentValue))
-                    {
-                        options = prop.EnumValues?.Where(v => !string.IsNullOrEmpty(v)).ToList() ?? options;
-                        popup.choices = options;
-                        popup.SetEnabled(options.Count > 0);
-                    }
-
-                    if (!string.IsNullOrEmpty(currentValue) && options.Contains(currentValue))
-                    {
-                        popup.SetValueWithoutNotify(currentValue);
-                    }
-                    else if (options.Count > 0)
-                    {
-                        popup.SetValueWithoutNotify(options[0]);
-                    }
+                if (!string.IsNullOrEmpty(currentValue) && options.Contains(currentValue))
+                {
+                    popup.SetValueWithoutNotify(currentValue);
+                }
+                else if (options.Count > 0)
+                {
+                    popup.SetValueWithoutNotify(options[0]);
                 }
             });
+            bindingList.Add(binding);
 
             parent.Add(CreatePropertyCard(property.Name, pathLabelOverride ?? path, $"Enum ({property.EnumTypeName})", GetDocUrl(ViewModelDataType.Enum),
                 null, popup));
@@ -1190,8 +1149,8 @@ namespace Rive.EditorTools
 
             void RebuildCustomInstanceEditor()
             {
-                selection.CustomBindings.Clear();
-                selection.CustomListBindings.Clear();
+                DisposeBindings(selection.CustomBindings);
+                DisposeBindings(selection.CustomListBindings);
                 customVmContainer.Clear();
 
                 var defaultVmMeta = GetDefaultViewModelMetadata();
@@ -1557,6 +1516,76 @@ namespace Rive.EditorTools
                 null, triggerControlRow));
         }
 
+        private static void DisposeBindings(List<PropertyBinding> bindings)
+        {
+            foreach (var binding in bindings)
+            {
+                binding.Dispose?.Invoke();
+            }
+            bindings.Clear();
+        }
+
+        private static void DisposeBindings(List<ListPropertyBinding> bindings)
+        {
+            foreach (var binding in bindings)
+            {
+                binding.Dispose?.Invoke();
+            }
+            bindings.Clear();
+        }
+
+        private static void DisposeBindings(Dictionary<int, List<PropertyBinding>> bindings)
+        {
+            foreach (var list in bindings.Values)
+            {
+                DisposeBindings(list);
+            }
+            bindings.Clear();
+        }
+
+        /// <summary>
+        /// Keeps a row in step with its property through change callbacks rather than reading
+        /// the value on every refresh, which waits for Rive's thread in a BackgroundThread panel.
+        /// Reads once when the row first sees a property, or a different one after a rebind,
+        /// then follows the property's changes.
+        /// </summary>
+        private static void WatchValue<T>(
+            PropertyBinding binding,
+            Func<ViewModelInstancePrimitiveProperty<T>> find,
+            VisualElement control,
+            Action<T> show)
+        {
+            ViewModelInstancePrimitiveProperty<T> watched = null;
+            Action<T> onChanged = value => show(value);
+
+            void Unwatch()
+            {
+                if (watched != null)
+                {
+                    watched.OnValueChanged -= onChanged;
+                    watched = null;
+                }
+            }
+
+            binding.Dispose = Unwatch;
+            binding.Sync = _ =>
+            {
+                var prop = find();
+                control.SetEnabled(prop != null);
+                if (ReferenceEquals(prop, watched))
+                {
+                    return;
+                }
+                Unwatch();
+                watched = prop;
+                if (prop != null)
+                {
+                    prop.OnValueChanged += onChanged;
+                    show(prop.Value);
+                }
+            };
+        }
+
         private void ClearTriggerBindings()
         {
             foreach (var dispose in m_triggerBindingDisposers)
@@ -1581,7 +1610,7 @@ namespace Rive.EditorTools
             cacheKey ??= path;
             listBindingList ??= m_listBindings;
             metadataContext ??= m_fileMetadata;
-            viewModelResolver ??= name => string.IsNullOrEmpty(name) ? null : m_widget?.File?.GetViewModelByName(name);
+            viewModelResolver ??= name => string.IsNullOrEmpty(name) ? null : m_widget?.LoadedFile?.GetViewModelByName(name);
 
             var listContainer = new VisualElement();
             listContainer.style.flexDirection = FlexDirection.Column;
@@ -1656,6 +1685,10 @@ namespace Rive.EditorTools
             listView.bindItem = (element, index) =>
             {
                 element.Clear();
+                if (itemBindings.TryGetValue(index, out var previous))
+                {
+                    DisposeBindings(previous);
+                }
                 var bindings = new List<PropertyBinding>();
                 itemBindings[index] = bindings;
 
@@ -1694,6 +1727,27 @@ namespace Rive.EditorTools
                 Control = listContainer,
             };
 
+            // Reads the items only when the list says it changed, or when the row first sees it,
+            // since each read waits for Rive's thread in a BackgroundThread panel.
+            ViewModelInstanceListProperty watchedList = null;
+            bool itemsStale = true;
+            Action onListChanged = () => itemsStale = true;
+
+            void UnwatchList()
+            {
+                if (watchedList != null)
+                {
+                    watchedList.OnChanged -= onListChanged;
+                    watchedList = null;
+                }
+            }
+
+            listBinding.Dispose = () =>
+            {
+                UnwatchList();
+                DisposeBindings(itemBindings);
+            };
+
             listBinding.Sync = _ =>
             {
                 var listProp = instanceProvider()?.GetListProperty(path);
@@ -1703,7 +1757,9 @@ namespace Rive.EditorTools
 
                 if (!hasProp)
                 {
-                    itemBindings.Clear();
+                    UnwatchList();
+                    itemsStale = true;
+                    DisposeBindings(itemBindings);
                     listView.itemsSource = listAdapter;
                     listView.Rebuild();
                     listView.ClearSelection();
@@ -1712,45 +1768,55 @@ namespace Rive.EditorTools
                     return;
                 }
 
-                // Detect structural changes to avoid unnecessary rebuilds that steal focus
-                var currentItems = new List<ViewModelInstance>(listProp.Count);
-                for (int i = 0; i < listProp.Count; i++)
+                if (!ReferenceEquals(listProp, watchedList))
                 {
-                    currentItems.Add(listProp.GetInstanceAt(i));
+                    UnwatchList();
+                    watchedList = listProp;
+                    listProp.OnChanged += onListChanged;
+                    itemsStale = true;
                 }
 
-                bool structureChanged = currentItems.Count != listBinding.LastItems.Count;
-                if (!structureChanged)
+                if (itemsStale)
                 {
-                    for (int i = 0; i < currentItems.Count; i++)
+                    itemsStale = false;
+
+                    // Detect structural changes to avoid unnecessary rebuilds that steal focus
+                    int count = listProp.Count;
+                    var currentItems = new List<ViewModelInstance>(count);
+                    for (int i = 0; i < count; i++)
                     {
-                        if (!ReferenceEquals(currentItems[i], listBinding.LastItems[i]))
+                        currentItems.Add(listProp.GetInstanceAt(i));
+                    }
+
+                    bool structureChanged = currentItems.Count != listBinding.LastItems.Count;
+                    if (!structureChanged)
+                    {
+                        for (int i = 0; i < currentItems.Count; i++)
                         {
-                            structureChanged = true;
-                            break;
+                            if (!ReferenceEquals(currentItems[i], listBinding.LastItems[i]))
+                            {
+                                structureChanged = true;
+                                break;
+                            }
                         }
                     }
-                }
 
-                if (structureChanged)
-                {
-                    itemBindings.Clear();
-                    listView.itemsSource = listAdapter;
-                    listView.Rebuild();
-                    listView.ClearSelection();
                     listBinding.LastItems = currentItems;
-                }
-                else
-                {
-                    listBinding.LastItems = currentItems;
-                    if (listView.selectedIndex >= listProp.Count)
+                    if (structureChanged)
+                    {
+                        DisposeBindings(itemBindings);
+                        listView.itemsSource = listAdapter;
+                        listView.Rebuild();
+                        listView.ClearSelection();
+                    }
+                    else if (listView.selectedIndex >= currentItems.Count)
                     {
                         listView.ClearSelection();
                     }
                 }
 
-
-                string inferred = listProp.Count > 0 ? listProp.GetInstanceAt(0)?.ViewModelName : null;
+                var items = listBinding.LastItems;
+                string inferred = items.Count > 0 ? items[0]?.ViewModelName : null;
 
                 if (!listBinding.InitializedTypeSelection)
                 {
@@ -1777,12 +1843,12 @@ namespace Rive.EditorTools
                 foreach (var kvp in itemBindings)
                 {
                     var idx = kvp.Key;
-                    if (idx < 0 || idx >= listProp.Count)
+                    if (idx < 0 || idx >= items.Count)
                     {
                         continue;
                     }
 
-                    var instance = listProp.GetInstanceAt(idx);
+                    var instance = items[idx];
                     foreach (var binding in kvp.Value)
                     {
                         binding.Sync?.Invoke(instance);
@@ -1897,13 +1963,13 @@ namespace Rive.EditorTools
                 return PlaygroundState.NoDefaultViewModel;
             }
 
-            if (m_widget.Status != WidgetStatus.Loaded || m_widget.StateMachine == null)
+            if (m_widget.Status != WidgetStatus.Loaded || m_widget.LoadedStateMachine == null)
             {
                 message = "Widget is not loaded yet.";
                 return PlaygroundState.WidgetNotLoaded;
             }
 
-            if (m_widget.StateMachine.ViewModelInstance == null && !hasGlobals)
+            if (m_widget.LoadedStateMachine.ViewModelInstance == null && !hasGlobals)
             {
                 message = "No ViewModel instance bound to the state machine.";
                 return PlaygroundState.NoViewModelInstance;
@@ -1913,7 +1979,28 @@ namespace Rive.EditorTools
             return PlaygroundState.Ready;
         }
 
-        private Button CreateMoreActionsButton(string path, string displayName)
+        // Property types the value tracker can follow.
+        private static readonly HashSet<string> s_trackableTypes = new HashSet<string>
+        {
+            "String", "Number", "Boolean", "Color", "Enum", "Trigger",
+        };
+
+        /// Whether a card offers Track This Value. It needs its view model, and a type the tracker follows.
+        /// typeLabel is the card's, like "Number" or "Enum (Country)".
+        internal static bool CanTrack(string viewModel, string typeLabel)
+        {
+            if (string.IsNullOrEmpty(viewModel) || string.IsNullOrEmpty(typeLabel))
+            {
+                return false;
+            }
+            int paren = typeLabel.IndexOf(" (", StringComparison.Ordinal);
+            return s_trackableTypes.Contains(paren > 0 ? typeLabel.Substring(0, paren) : typeLabel);
+        }
+
+        // The view model whose properties are being built, for their cards' track item.
+        private string m_cardViewModel;
+
+        private Button CreateMoreActionsButton(string path, string displayName, string viewModel = null, string typeLabel = null)
         {
             var button = new Button(() =>
             {
@@ -1938,6 +2025,17 @@ namespace Rive.EditorTools
                     EditorGUIUtility.systemCopyBuffer = nameOnly;
                 });
 
+                if (CanTrack(viewModel, typeLabel))
+                {
+                    // Tracks it if it isn't already, and shows the window. Untracking is done there.
+                    menu.AddSeparator(string.Empty);
+                    menu.AddItem(new GUIContent("Track This Value…"), false, () =>
+                    {
+                        ValueTrackerSession.SetTracked(viewModel, nameOnly, true);
+                        RiveValueTrackerWindow.Open();
+                    });
+                }
+
                 menu.ShowAsContext();
             })
             {
@@ -1947,48 +2045,16 @@ namespace Rive.EditorTools
             button.style.width = 26;
             button.style.marginLeft = 4;
             button.style.height = 20;
-            button.style.backgroundColor = new UnityEngine.Color(0, 0, 0, 0);
-            button.style.borderLeftWidth = 0;
-            button.style.borderRightWidth = 0;
-            button.style.borderTopWidth = 0;
-            button.style.borderBottomWidth = 0;
             button.style.fontSize = 14;
             button.style.unityFontStyleAndWeight = FontStyle.Bold;
-
-            button.RegisterCallback<MouseEnterEvent>(_ =>
-            {
-                button.style.backgroundColor = new UnityEngine.Color(0.345f, 0.345f, 0.345f, 0.6f);
-            });
-
-            button.RegisterCallback<MouseLeaveEvent>(_ =>
-            {
-                button.style.backgroundColor = new UnityEngine.Color(0, 0, 0, 0);
-            });
+            RiveEditorStyles.StyleIconButton(button);
 
             return button;
         }
 
         private void StyleLinkLabel(Label label, string url)
         {
-            label.style.fontSize = 11;
-            var linkColor = new UnityEngine.Color(0.55f, 0.78f, 1f, 1f);
-            label.style.color = linkColor;
-            label.style.marginLeft = 6;
-            // We keep the border width constant to avoid layout shift; toggle only the color.
-            label.style.borderBottomWidth = 1;
-            label.style.borderBottomColor = new StyleColor(new UnityEngine.Color(0, 0, 0, 0));
-
-            label.RegisterCallback<MouseEnterEvent>(_ =>
-            {
-                label.style.borderBottomColor = new StyleColor(linkColor);
-            });
-
-            label.RegisterCallback<MouseLeaveEvent>(_ =>
-            {
-                label.style.borderBottomColor = new StyleColor(new UnityEngine.Color(0, 0, 0, 0));
-            });
-
-            label.RegisterCallback<MouseUpEvent>(_ => Application.OpenURL(url));
+            RiveEditorStyles.StyleLinkLabel(label, url);
         }
 
         private ViewModelInstance GetCurrentInstance()
@@ -1999,7 +2065,7 @@ namespace Rive.EditorTools
                 return null;
             }
 
-            return m_widget?.StateMachine?.ViewModelInstance;
+            return m_widget?.LoadedStateMachine?.ViewModelInstance;
         }
 
         /// <summary>
@@ -2008,7 +2074,7 @@ namespace Rive.EditorTools
         /// </summary>
         private ViewModelInstance GetGlobalInstance(string name)
         {
-            var stateMachine = m_widget?.StateMachine;
+            var stateMachine = m_widget?.LoadedStateMachine;
             if (stateMachine == null || stateMachine.IsDisposed || WidgetReloadedSinceBuild())
             {
                 return null;
@@ -2035,7 +2101,7 @@ namespace Rive.EditorTools
             bindingList ??= m_propertyBindings;
             listBindingList ??= m_listBindings;
             metadataContext ??= m_fileMetadata;
-            viewModelResolver ??= name => string.IsNullOrEmpty(name) ? null : m_widget?.File?.GetViewModelByName(name);
+            viewModelResolver ??= name => string.IsNullOrEmpty(name) ? null : m_widget?.LoadedFile?.GetViewModelByName(name);
 
             string resolvedDisplayPrefix = displayPathPrefix ?? accessPathPrefix;
             string resolvedCachePrefix = cachePathPrefix ?? accessPathPrefix;
@@ -2118,6 +2184,8 @@ namespace Rive.EditorTools
 
             foreach (var property in viewModel.Properties)
             {
+                // Nested sections set their own as they build, so set it again each time.
+                m_cardViewModel = viewModel.Name;
                 string propertyAccessPath = string.IsNullOrEmpty(accessPathPrefix)
                     ? property.Name
                     : $"{accessPathPrefix}/{property.Name}";
@@ -2257,24 +2325,7 @@ namespace Rive.EditorTools
         private VisualElement CreatePropertyCard(string displayName, string path, string typeLabel, string docUrl, string description, VisualElement control, bool showTypePill = false)
         {
             var card = new VisualElement();
-            card.style.marginTop = 6;
-            card.style.paddingTop = 8;
-            card.style.paddingBottom = 8;
-            card.style.paddingLeft = 10;
-            card.style.paddingRight = 10;
-            card.style.borderTopLeftRadius = 6;
-            card.style.borderTopRightRadius = 6;
-            card.style.borderBottomLeftRadius = 6;
-            card.style.borderBottomRightRadius = 6;
-            card.style.borderBottomWidth = 1;
-            card.style.borderTopWidth = 1;
-            card.style.borderLeftWidth = 1;
-            card.style.borderRightWidth = 1;
-            card.style.borderBottomColor = new UnityEngine.Color(0.25f, 0.25f, 0.25f, 0.4f);
-            card.style.borderTopColor = new UnityEngine.Color(0.25f, 0.25f, 0.25f, 0.4f);
-            card.style.borderLeftColor = new UnityEngine.Color(0.25f, 0.25f, 0.25f, 0.4f);
-            card.style.borderRightColor = new UnityEngine.Color(0.25f, 0.25f, 0.25f, 0.4f);
-            card.style.backgroundColor = new UnityEngine.Color(0.12f, 0.12f, 0.12f, 0.45f);
+            RiveEditorStyles.StyleCard(card);
 
             var header = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
             var nameLabel = new Label(displayName);
@@ -2283,23 +2334,11 @@ namespace Rive.EditorTools
 
             if (showTypePill && !string.IsNullOrEmpty(typeLabel))
             {
-                var typePill = new Label(typeLabel);
-                typePill.style.unityTextAlign = TextAnchor.MiddleCenter;
-                typePill.style.paddingLeft = 6;
-                typePill.style.paddingRight = 6;
-                typePill.style.paddingTop = 2;
-                typePill.style.paddingBottom = 2;
-                typePill.style.marginLeft = 4;
-                typePill.style.borderTopLeftRadius = 4;
-                typePill.style.borderTopRightRadius = 4;
-                typePill.style.borderBottomLeftRadius = 4;
-                typePill.style.borderBottomRightRadius = 4;
-                typePill.style.backgroundColor = new UnityEngine.Color(0.25f, 0.25f, 0.25f, 0.8f);
-                typePill.style.color = new UnityEngine.Color(0.85f, 0.85f, 0.85f, 1f);
+                var typePill = RiveEditorStyles.CreatePill(typeLabel, RiveEditorStyles.PillBackground);
                 header.Add(typePill);
             }
 
-            var menuButton = CreateMoreActionsButton(path, displayName);
+            var menuButton = CreateMoreActionsButton(path, displayName, m_cardViewModel, typeLabel);
 
             // Remove potential parenthesis text to account for enum values. E.g. "Enum (MyEnum)" should be "Enum"
             string strippedTypeLabel = typeLabel;

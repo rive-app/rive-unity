@@ -91,6 +91,24 @@ namespace Rive
             }
         }
 
+        // Where core supports inkbleed and Unity's panels can use it. OpenGL makes its own
+        // depth and stencil buffer for panel textures.
+        internal static bool SupportsInkbleed()
+        {
+            switch (SystemInfo.graphicsDeviceType)
+            {
+                case GraphicsDeviceType.Direct3D11:
+                case GraphicsDeviceType.Direct3D12:
+                case GraphicsDeviceType.Metal:
+                case GraphicsDeviceType.Vulkan:
+                case GraphicsDeviceType.OpenGLCore:
+                case GraphicsDeviceType.OpenGLES3:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
         internal static bool SupportsRenderTextureImageSource()
         {
             return SystemInfo.graphicsDeviceType == GraphicsDeviceType.Metal ||
@@ -152,6 +170,36 @@ namespace Rive
 #endif
 
             return isOpenGL;
+        }
+
+        /// <summary>
+        /// Turns PrepareForNativeDrawing off, so a test can show what happens without it.
+        /// </summary>
+        internal static bool PrepareDisabledForTests { get; set; }
+
+        /// <summary>
+        /// On WebGL, clears a texture Rive is about to draw into, once, so Unity has
+        /// set it up as a render target first. Otherwise the first time Unity binds
+        /// it as a target (ReadPixels, a Blit into it) it wipes what Rive drew.
+        /// Does nothing elsewhere. Only for textures Rive creates, since it clears.
+        /// </summary>
+        internal static void PrepareForNativeDrawing(RenderTexture texture)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (texture == null || PrepareDisabledForTests)
+            {
+                return;
+            }
+            if (!texture.IsCreated())
+            {
+                texture.Create();
+            }
+            var commands = new CommandBuffer { name = "Rive: prepare texture" };
+            commands.SetRenderTarget(texture);
+            commands.ClearRenderTarget(false, true, UnityEngine.Color.clear);
+            Graphics.ExecuteCommandBuffer(commands);
+            commands.Release();
+#endif
         }
 
         public static bool IsDirect3DPlatform()

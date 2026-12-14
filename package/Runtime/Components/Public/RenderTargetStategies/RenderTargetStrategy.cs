@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Rive.Producer;
 using Rive.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -135,16 +136,6 @@ namespace Rive.Components
             }
         }
 
-
-
-        /// <summary>
-        /// Controls when rendering occurs. In Batched mode, panels are rendered once per frame regardless of redraw requests. In Immediate mode, panels are rendered instantly when requested.
-        /// </summary>
-        public abstract DrawTimingOption DrawTiming { get; set; }
-
-
-
-
         public event Action<IRivePanel> OnRenderTargetUpdated;
 
         public event Action<IRivePanel> OnPanelRegistered;
@@ -208,6 +199,13 @@ namespace Rive.Components
                 );
                 DrawRenderObject(renderer, widget.RenderObject, panel, context);
             }
+        }
+
+        internal static ThreadingMode RecordThreadingMode(IRivePanel panel)
+        {
+            return panel is RivePanel rivePanel
+                ? rivePanel.ThreadingMode
+                : ThreadingMode.MainThread;
         }
 
         internal static bool ShouldSkipClippingForWidget(RectTransform widgetTransform, RectTransform containerTransform)
@@ -394,21 +392,6 @@ namespace Rive.Components
             return localTransform;
         }
 
-        /// <summary>
-        /// On Windows, OpenGL and D3D seem to have procedural drawings (and paths) rotated by 90 degrees, so we correct for that here
-        /// This could be because of something we're doing in RenderTargetStrategy.CalculateRenderObjectTransformMatrix, so this is a workaround for now
-        /// This issue doesn't happen in Android and WebGL builds with OpenGL. It also doesn't happen with Artboards, so it looks like it is specific to the procedural API.
-        /// </summary>
-        /// <returns> True if procedural drawing requires rotation correction, false otherwise. </returns>
-        internal static bool ProceduralDrawingRequiresRotationCorrection()
-        {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            return TextureHelper.IsOpenGLPlatform() || TextureHelper.IsDirect3DPlatform() || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Vulkan;
-#else
-            return false;
-#endif
-        }
-
 
         /// <summary>
         /// Creates a new render texture with the given width and height.
@@ -418,8 +401,29 @@ namespace Rive.Components
         /// <returns> The new render texture. </returns>
         protected RenderTexture CreateRenderTexture(int width, int height)
         {
-            return RenderPipelineHandler.AllocateRenderTexture(width, height);
+            RenderTexture texture = RenderPipelineHandler.AllocateRenderTexture(width, height);
+            TextureHelper.PrepareForNativeDrawing(texture);
+            return texture;
         }
+
+        /// <summary>
+        /// Releases a render texture made by this strategy.
+        /// </summary>
+        /// <remarks>
+        /// Unregister any renderer still drawing into the texture first, or
+        /// replace its texture with <see cref="IRenderPipelineHandler.SetRendererTexture"/>.
+        /// Do both from Update or LateUpdate, not from a render callback, so
+        /// no camera replays the renderer into the released texture.
+        /// </remarks>
+        /// <param name="renderTexture">The texture to release.</param>
+#if RIVE_USING_EXPERIMENTAL
+        // Only a RivePanel has the setting; other panels draw with the default.
+        internal static bool UsesInkbleed(IRivePanel panel)
+        {
+            return panel is RivePanel rivePanel &&
+                rivePanel.EffectiveAntialiasingMode == AntialiasingMode.Inkbleed;
+        }
+#endif
 
         protected void ReleaseRenderTexture(RenderTexture renderTexture)
         {
@@ -428,13 +432,17 @@ namespace Rive.Components
 
         protected RenderTexture ResizeRenderTexture(RenderTexture renderTexture, int width, int height)
         {
-            return RenderPipelineHandler.ResizeRenderTexture(renderTexture, width, height);
+            RenderTexture texture = RenderPipelineHandler.ResizeRenderTexture(renderTexture, width, height);
+            TextureHelper.PrepareForNativeDrawing(texture);
+            return texture;
         }
 
         /// <summary>
         /// Returns the renderers managed by this strategy.
         /// </summary>
         protected abstract IEnumerable<Renderer> GetRenderers();
+
+        internal IEnumerable<Renderer> RenderersForTests => GetRenderers();
 
         /// <summary>
         /// Registers the given renderer with the render pipeline to be rendered.
@@ -462,7 +470,10 @@ namespace Rive.Components
         /// <param name="panel"> The panel that was updated. </param>
         protected virtual void TriggerRenderTargetUpdatedEvent(IRivePanel panel)
         {
-            OnRenderTargetUpdated?.Invoke(panel);
+            using (UserCallbacks.Scope())
+            {
+                OnRenderTargetUpdated?.Invoke(panel);
+            }
 
         }
 
@@ -505,45 +516,6 @@ namespace Rive.Components
         public abstract bool UnregisterPanel(IRivePanel panel);
 
 
-    }
-
-    internal static class ClippingPathHelper
-    {
-#pragma warning disable CS0618 // Low-level procedural drawing API is deprecated but still used internally
-        /// <summary>
-        /// Configures a clipping path based on the platform and given dimensions. This ensures that it looks correct on all platforms.
-        /// </summary>
-        /// <param name="path">The path to configure</param>
-        /// <param name="width">Width of the clipping rectangle</param>
-        /// <param name="height">Height of the clipping rectangle</param>
-        public static void ConfigureClippingPath(Path path, float width, float height)
-        {
-            path.Reset();
-
-
-            bool shouldFlipYClipPath = RenderTargetStrategy.ProceduralDrawingRequiresRotationCorrection();
-
-
-            if (shouldFlipYClipPath)
-            {
-                // Swap width and height for OpenGL/D3D11 platforms, otherwise the rect will have the wrong orientation, e.g vertical instead of horizontal
-                path.MoveTo(0, 0);
-                path.LineTo(0, width);
-                path.LineTo(height, width);
-                path.LineTo(height, 0);
-            }
-            else
-            {
-                // Use normal coordinates for Metal
-                path.MoveTo(0, 0);
-                path.LineTo(width, 0);
-                path.LineTo(width, height);
-                path.LineTo(0, height);
-            }
-
-            path.Close();
-        }
-#pragma warning restore CS0618
     }
 }
 

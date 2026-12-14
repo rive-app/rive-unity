@@ -524,6 +524,10 @@ namespace Rive
                 m_stateMachine = m_artboard?.StateMachine();
             }
 
+            // Metal draws to the bound target, whose size the queue only
+            // learns on its first render, so a new queue's first frame is
+            // empty. A static preview only gets one frame.
+            bool drawAgain = false;
             if (m_artboard != null)
             {
                 // OpenGL in the editor invalidates state across frames if we reuse a renderer.
@@ -539,8 +543,9 @@ namespace Rive
 
                 if (m_renderer == null)
                 {
+                    // Draws to the bound target on Metal, so it doesn't use the public constructor.
                     var rq = new RenderQueue(
-                        SystemInfo.graphicsDeviceType == GraphicsDeviceType.Metal ? null : rt
+                        SystemInfo.graphicsDeviceType == GraphicsDeviceType.Metal ? null : rt, true, null
                     );
                     m_renderer = rq.Renderer();
                     if (m_renderer == null)
@@ -548,6 +553,7 @@ namespace Rive
                         rq.Dispose();
                         return null;
                     }
+                    drawAgain = isStatic && rq.Texture == null;
                 }
                 else if (
                     SystemInfo.graphicsDeviceType != GraphicsDeviceType.Metal
@@ -557,9 +563,8 @@ namespace Rive
                     m_renderer.RenderQueue.UpdateTexture(rt);
                 }
 
-                m_renderer.Align(Fit.Contain, Alignment.Center, m_artboard);
-                m_renderer.Draw(m_artboard);
-                m_renderer.AddToCommandBuffer(cmb);
+                // AddToCommandBuffer records the artboard as it is now, so
+                // advance first. A new artboard draws nothing until it has.
                 if (!isStatic)
                 {
                     var now = EditorApplication.timeSinceStartup;
@@ -570,11 +575,26 @@ namespace Rive
                 {
                     m_stateMachine?.Advance(0.0f);
                 }
+                m_renderer.Align(Fit.Contain, Alignment.Center, m_artboard);
+                m_renderer.Draw(m_artboard);
+                m_renderer.AddToCommandBuffer(cmb, recordNow: true);
             }
             var prev = RenderTexture.active;
             Graphics.ExecuteCommandBuffer(cmb);
             GL.InvalidateState();
             cmb.Clear();
+            if (drawAgain)
+            {
+                // The first render sets the size on the render thread, so
+                // wait for it or this record skips too. This call syncs
+                // with the render thread.
+                rt.GetNativeTexturePtr();
+                cmb.SetRenderTarget(rt);
+                m_renderer.AddToCommandBuffer(cmb, recordNow: true);
+                Graphics.ExecuteCommandBuffer(cmb);
+                GL.InvalidateState();
+                cmb.Clear();
+            }
 
             if (isStatic && FlipY())
             {

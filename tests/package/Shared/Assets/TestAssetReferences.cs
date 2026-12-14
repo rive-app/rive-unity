@@ -8,6 +8,21 @@ namespace Rive.Tests.Utils
                 public const string riv_sophiaHud = "Packages/app.rive.rive-unity.tests/Shared/Assets/sophia-iii-hud.riv";
                 public const string riv_roboDude = "Packages/app.rive.rive-unity.tests/Shared/Assets/robo_dude.riv";
 
+                // A static sheet of hairlines, caps, joins, thin fills and curves, made to show
+                // how inkbleed antialiases.
+                public const string riv_inkbleedFixture = "Packages/app.rive.rive-unity.tests/Shared/Assets/inkbleed_fixture.riv";
+
+                // Red and blue halves under an alpha layer mask that fades out from the center.
+                public const string riv_layerMask = "Packages/app.rive.rive-unity.tests/Shared/Assets/layer_mask.riv";
+
+                public const string riv_ore = "Packages/app.rive.rive-unity.tests/Shared/Assets/ore.riv";
+
+                public const string riv_oreViewChurn = "Packages/app.rive.rive-unity.tests/Shared/Assets/ore_view_churn.riv";
+
+                public const string riv_canvasContent = "Packages/app.rive.rive-unity.tests/Shared/Assets/canvas_content.riv";
+
+                public const string riv_pacingClock = "Packages/app.rive.rive-unity.tests/Shared/Assets/pacing_clock.riv";
+
                 public const string riv_gameHudScope = "Packages/app.rive.rive-unity.tests/Shared/Assets/game_hud_scope.riv";
 
 
@@ -18,8 +33,11 @@ namespace Rive.Tests.Utils
                 public const string riv_cleanTheCar = "Packages/app.rive.rive-unity.tests/Shared/Assets/clean_the_car.riv";
 
                 public const string riv_ratingAnimationWithEvents = "Packages/app.rive.rive-unity.tests/Shared/Assets/rating_animation_with_events.riv";
+                public const string riv_listenerEvents = "Packages/app.rive.rive-unity.tests/Shared/Assets/listener_events.riv";
 
                 public const string riv_layoutTest = "Packages/app.rive.rive-unity.tests/Shared/Assets/layout_test.riv";
+
+                public const string riv_hit_test_targets = "Packages/app.rive.rive-unity.tests/Shared/Assets/hit_test_targets.riv";
 
                 public const string riv_runtime_nested_text_runs = "Packages/app.rive.rive-unity.tests/Shared/Assets/runtime_nested_text_runs.riv";
 
@@ -40,6 +58,7 @@ namespace Rive.Tests.Utils
 
                 public const string riv_image_db_test = "Packages/app.rive.rive-unity.tests/Shared/Assets/image_db_test.riv";
                 public const string riv_font_databinding_test = "Packages/app.rive.rive-unity.tests/Shared/Assets/font_databinding_test.riv";
+                public const string riv_system_enum_test = "Packages/app.rive.rive-unity.tests/Shared/Assets/system_enum_test.riv";
                 public const string riv_artboard_db_test = "Packages/app.rive.rive-unity.tests/Shared/Assets/artboard_db_test.riv";
 
                 public const string riv_db_list_test = "Packages/app.rive.rive-unity.tests/Shared/Assets/db_list_test.riv";

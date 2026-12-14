@@ -1,0 +1,36 @@
+<Rive version="1" kind="fragment">
+    <Artboard width="400" height="400" name="AlphaMask" id="0:1">
+        <Node x="0" y="0" name="Masked" id="0:10">
+            <LayerMask sourceId="0:20" name="Mask"/>
+            <Shape x="0" y="0" name="Red" id="0:11">
+                <Rectangle width="200" height="400" originX="0" originY="0" name="Path"/>
+                <Fill name="Fill">
+                    <SolidColor colorValue="FFE04040" name="Color"/>
+                </Fill>
+            </Shape>
+            <Shape x="200" y="0" name="Blue" id="0:12">
+                <Rectangle width="200" height="400" originX="0" originY="0" name="Path"/>
+                <Fill name="Fill">
+                    <SolidColor colorValue="FF4060E0" name="Color"/>
+                </Fill>
+            </Shape>
+        </Node>
+        <Node x="0" y="0" name="MaskSource" id="0:20">
+            <Shape x="200" y="200" name="Spot" id="0:21">
+                <Ellipse width="300" height="300" originX="0.5" originY="0.5" name="Path"/>
+                <Fill name="Fill">
+                    <RadialGradient startX="0" startY="0" endX="150" endY="0" name="Gradient">
+                        <GradientStop colorValue="FFFFFFFF" position="0" name="Inner"/>
+                        <GradientStop colorValue="00FFFFFF" position="1" name="Outer"/>
+                    </RadialGradient>
+                </Fill>
+            </Shape>
+        </Node>
+        <Shape x="0" y="0" name="Background" id="0:2">
+            <Rectangle width="400" height="400" originX="0" originY="0" name="Path"/>
+            <Fill name="Fill">
+                <SolidColor colorValue="FF202020" name="Color"/>
+            </Fill>
+        </Shape>
+    </Artboard>
+</Rive>

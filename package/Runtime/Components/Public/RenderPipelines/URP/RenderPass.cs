@@ -67,7 +67,7 @@ namespace Rive.Components.URP
 
                 builder.SetRenderFunc((PassData data, UnsafeGraphContext context) =>
                 {
-                    ((Renderer)data.riveRenderer).AddToCommandBuffer(context.cmd);
+                    ((Renderer)data.riveRenderer).AddToCommandBuffer(context.cmd, recordNow: true);
                 });
             }
         }
