@@ -824,7 +824,12 @@ namespace Rive.Components
             Up = 1,
             Move = 2,
             Exit = 3,
-            Enter = 4
+            Enter = 4,
+            // Only for the widget that holds the pointer lock. ScreenPosition is
+            // the movement, or x is 1 for a lock that took and 0 for one that didn't.
+            MoveRelative = 5,
+            LockChanged = 6,
+            LockWish = 7
         }
 
         internal struct PointerEventWork
@@ -835,6 +840,7 @@ namespace Rive.Components
             internal Fit Fit;
             internal Alignment Alignment;
             internal bool CollectEvents;
+            internal bool CanLock;
             internal int PointerId;
             internal PointerEventKind Kind;
         }
@@ -861,6 +867,7 @@ namespace Rive.Components
                 Fit = RenderObjectWithArtboard.Fit,
                 Alignment = RenderObjectWithArtboard.Alignment,
                 CollectEvents = OnRiveEventReported != null,
+                CanLock = PointerLockModule.Supported,
                 PointerId = pointerId,
                 Kind = kind
             };
@@ -873,6 +880,25 @@ namespace Rive.Components
             {
                 TriggerRedrawNeededEvent();
             }
+            Orchestrator.Instance?.PointerLock.Landed(this);
+        }
+
+        /// How far a movement in screen pixels is in the frame pointer events
+        /// use. Exact on an overlay canvas, by the transform's scale elsewhere.
+        internal Vector2 ScreenToFrameDelta(Vector2 screenDelta)
+        {
+            Rect rect = RectTransform.rect;
+            Vector3 scale = RectTransform.lossyScale;
+            float width = rect.width * scale.x;
+            float height = rect.height * scale.y;
+            if (width == 0 || height == 0)
+            {
+                return Vector2.zero;
+            }
+            GetPointerCoordinates(Vector2.zero, out _, out Vector2 from);
+            GetPointerCoordinates(
+                new Vector2(screenDelta.x / width, screenDelta.y / height), out _, out Vector2 to);
+            return to - from;
         }
 
         private void GetPointerCoordinates(
@@ -943,7 +969,9 @@ namespace Rive.Components
             {
                 return HitResult.None;
             }
-            return (HitResult)work.Core.PointerAndWait(work);
+            var result = (HitResult)work.Core.PointerAndWait(work);
+            Orchestrator.Instance?.PointerLock.Landed(this);
+            return result;
         }
 
         /// <summary>

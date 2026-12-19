@@ -70,6 +70,36 @@ namespace Rive.Components
             {
                 return;
             }
+            Send(panel, widget, work);
+        }
+
+        /// <summary>
+        /// An event for the widget that holds the pointer lock, or the answer
+        /// to its ask. The value is the movement or the lock's state. It goes
+        /// out even when the panel is disabled, so the state machine hears it
+        /// lost the lock.
+        /// </summary>
+        internal bool QueueLocked(
+            RivePanel panel,
+            RiveWidget widget,
+            Vector2 value,
+            int pointerId,
+            RiveWidget.PointerEventKind kind)
+        {
+            if (m_disposed || widget == null ||
+                !widget.TryPreparePointerEvent(Vector2.zero, pointerId, kind, out var work))
+            {
+                return false;
+            }
+            work.ScreenPosition = value;
+            Send(panel, widget, work);
+            return true;
+        }
+
+        private void Send(RivePanel panel, RiveWidget widget, in RiveWidget.PointerEventWork work)
+        {
+            RiveWidget.PointerEventKind kind = work.Kind;
+            int pointerId = work.PointerId;
 
             // Only the newest move matters, as long as nothing came between.
             if (kind == RiveWidget.PointerEventKind.Move && m_lastMove != null &&
@@ -197,6 +227,11 @@ namespace Rive.Components
             if (m_disposed)
             {
                 return;
+            }
+
+            if (request.Kind == RiveWidget.PointerEventKind.LockChanged)
+            {
+                Orchestrator.Instance?.PointerLock.Answered(request.Work.Core);
             }
 
             if (!request.Cancelled && request.Panel != null &&

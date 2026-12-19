@@ -28,6 +28,9 @@ namespace Rive.Components
         private readonly ConcurrentQueue<ReportedEventData> m_events =
             new ConcurrentQueue<ReportedEventData>();
         private readonly List<ReportedEventData> m_collectScratch = new List<ReportedEventData>();
+        // The last pointer reply's lock wish, a pointer id or none.
+        private volatile bool m_lockWanted;
+        private volatile int m_lockPointer;
 
         internal WidgetCore(Artboard artboard, StateMachine stateMachine)
         {
@@ -36,6 +39,9 @@ namespace Rive.Components
         }
 
         internal Artboard Artboard => m_artboard;
+
+        /// The pointer the state machine wants locked, as of its last pointer reply.
+        internal int? PointerLockWanted => m_lockWanted ? m_lockPointer : (int?)null;
 
         /// Tests only. Runs as each advance is sent.
         internal static System.Action<WidgetCore> AdvancingForTests;
@@ -161,7 +167,8 @@ namespace Rive.Components
         {
             uint flags = StateMachineNative.PointerInFrame
                          | (settle ? StateMachineNative.PointerSettle : 0)
-                         | (work.CollectEvents ? StateMachineNative.PointerCollectEvents : 0);
+                         | (work.CollectEvents ? StateMachineNative.PointerCollectEvents : 0)
+                         | (work.CanLock ? StateMachineNative.PointerCanLock : 0);
             return StateMachineNative.SendPointer(
                 requestId, m_stateMachine.NativeStateMachine, m_artboard.NativeArtboard, ToNative(work.Kind),
                 work.ScreenPosition, work.PointerId, flags, work.ScreenRect, work.Fit, work.Alignment);
@@ -177,7 +184,9 @@ namespace Rive.Components
         private uint ReadPointerResult(ref PayloadReader reader)
         {
             m_collectScratch.Clear();
-            uint hit = StateMachineNative.ReadPointer(ref reader, m_collectScratch);
+            uint hit = StateMachineNative.ReadPointer(ref reader, m_collectScratch, out int? lockPointer);
+            m_lockPointer = lockPointer ?? 0;
+            m_lockWanted = lockPointer != null;
             for (int i = 0; i < m_collectScratch.Count; i++)
             {
                 m_events.Enqueue(m_collectScratch[i]);
@@ -235,6 +244,12 @@ namespace Rive.Components
                     return StateMachineNative.PointerKind.Up;
                 case RiveWidget.PointerEventKind.Exit:
                     return StateMachineNative.PointerKind.Exit;
+                case RiveWidget.PointerEventKind.MoveRelative:
+                    return StateMachineNative.PointerKind.MoveRelative;
+                case RiveWidget.PointerEventKind.LockChanged:
+                    return StateMachineNative.PointerKind.LockChanged;
+                case RiveWidget.PointerEventKind.LockWish:
+                    return StateMachineNative.PointerKind.LockWish;
                 default:
                     return StateMachineNative.PointerKind.Move;
             }

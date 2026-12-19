@@ -1336,6 +1336,12 @@ namespace Rive.Components
             Action<IRiveWidget, Vector2, PanelPointerEvent> handler,
             RiveWidget.PointerEventKind kind)
         {
+            // A locked cursor is nowhere on the panel, and the lock reads the mouse itself.
+            if (Orchestrator.Instance != null && Orchestrator.Instance.PointerLock.Holds(this))
+            {
+                return;
+            }
+
             m_raycastResults.Clear();
             PanelRaycaster.RaycastAll(this, evt.Position, m_raycastResults);
 

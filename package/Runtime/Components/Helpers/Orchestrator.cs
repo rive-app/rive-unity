@@ -71,12 +71,15 @@ namespace Rive.Components
         private readonly HashSet<RivePanel> m_registeredPanels = new HashSet<RivePanel>();
         private readonly List<RivePanel> m_panelTickList = new List<RivePanel>(); // Used to store the panels to tick in the TickAutoPanels method to avoid modifying the HashSet while iterating.
         private readonly PointerInputModule m_pointerInput = new PointerInputModule();
+        private readonly PointerLockModule m_pointerLock = new PointerLockModule();
         // Every phase runs across these in order. Pointer events land after the
         // capture that came before them whatever the order here, see
         // PointerInputModule.OnLanded.
         private readonly List<FrameModule> m_modules = new List<FrameModule>();
 
         internal PointerInputModule PointerInput => m_pointerInput;
+
+        internal PointerLockModule PointerLock => m_pointerLock;
 
         private void Awake()
         {
@@ -85,6 +88,7 @@ namespace Rive.Components
 #endif
             m_modules.Add(new PropertyCaptureFrameModule());
             m_modules.Add(m_pointerInput);
+            m_modules.Add(m_pointerLock);
 
             // The core frame loop runs these, after every script's Update
             // and LateUpdate, so the order is fixed rather than whatever
@@ -110,6 +114,12 @@ namespace Rive.Components
         }
 
         internal event Action OnPostRenderPreparation;
+
+        // Nothing runs the frame passes while disabled, so the cursor must not stay locked.
+        private void OnDisable()
+        {
+            m_pointerLock.Release();
+        }
 
         private void OnDestroy()
         {

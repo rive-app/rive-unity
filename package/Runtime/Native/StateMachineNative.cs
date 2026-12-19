@@ -321,6 +321,12 @@ namespace Rive
             Move = 2,
             Exit = 3,
             HitTest = 4,
+            /// x and y are how far the locked pointer moved.
+            MoveRelative = 5,
+            /// x is 1 once the host locked the pointer, 0 when it can't or lost it.
+            LockChanged = 6,
+            /// No event, only the reply's lock wish.
+            LockWish = 7,
         }
 
         /// x and y are in the frame, and map into the artboard with fit and
@@ -329,6 +335,8 @@ namespace Rive
         /// A down or up that hits advances by 0.
         internal const uint PointerSettle = 1 << 1;
         internal const uint PointerCollectEvents = 1 << 2;
+        /// The host locks the pointer when asked. Every ask is refused without it.
+        internal const uint PointerCanLock = 1 << 3;
 
         [DllImport(NativeLibrary.name)]
         [return: MarshalAs(UnmanagedType.U1)]
@@ -376,15 +384,23 @@ namespace Rive
         }
 
         /// The hit, or 0 when the state machine is gone. Events go into events
-        /// when it collected them.
-        internal static uint ReadPointer(ref PayloadReader reader, List<ReportedEventData> events)
+        /// when it collected them. lockPointer is the pointer the state machine
+        /// wants locked, if any.
+        internal static uint ReadPointer(ref PayloadReader reader, List<ReportedEventData> events, out int? lockPointer)
         {
+            lockPointer = null;
             if (!reader.Ok())
             {
                 return 0;
             }
             uint hit = reader.U32();
             ReadEvents(ref reader, events);
+            bool wanted = reader.Bool();
+            int pointer = (int)reader.U32();
+            if (wanted)
+            {
+                lockPointer = pointer;
+            }
             return hit;
         }
 
@@ -426,7 +442,7 @@ namespace Rive
                 OnReply = (batch, message) =>
                 {
                     var reader = new PayloadReader(batch, message);
-                    Hit = ReadPointer(ref reader, null);
+                    Hit = ReadPointer(ref reader, null, out _);
                 };
             }
         }
